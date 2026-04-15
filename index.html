@@ -1,0 +1,530 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Aesthetic Cat Catcher 🐱✨</title>
+    <!-- Menggunakan font Google yang membulat dan lucu -->
+    <link href="https://fonts.googleapis.com/css2?family=Quicksand:wght@500;700&display=swap" rel="stylesheet">
+    <style>
+        /* CSS Variabel untuk warna pastel */
+        :root {
+            --bg-gradient: linear-gradient(135deg, #fbc2eb 0%, #a18cd1 100%);
+            --glass-bg: rgba(255, 255, 255, 0.25);
+            --glass-border: rgba(255, 255, 255, 0.4);
+            --text-color: #4a4e69;
+            --btn-color: #ffb7b2;
+            --btn-hover: #ff9a9e;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+
+        body {
+            font-family: 'Quicksand', sans-serif;
+            background: var(--bg-gradient);
+            color: var(--text-color);
+            height: 100vh;
+            overflow: hidden;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        /* Animasi background gelembung melayang */
+        .bubbles {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 0;
+            overflow: hidden;
+            pointer-events: none;
+        }
+        .bubble {
+            position: absolute;
+            bottom: -100px;
+            background: rgba(255,255,255,0.2);
+            border-radius: 50%;
+            animation: floatUp 10s infinite linear;
+        }
+        @keyframes floatUp {
+            0% { transform: translateY(0) rotate(0deg); opacity: 1; border-radius: 50%; }
+            100% { transform: translateY(-1000px) rotate(720deg); opacity: 0; border-radius: 40%; }
+        }
+
+        /* Container utama game bergaya Glassmorphism */
+        #game-container {
+            position: relative;
+            width: 400px;
+            max-width: 100%;
+            height: 600px;
+            max-height: 100vh;
+            background: var(--glass-bg);
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+            border: 1px solid var(--glass-border);
+            border-radius: 30px;
+            box-shadow: 0 8px 32px 0 rgba(31, 38, 135, 0.15);
+            overflow: hidden;
+            z-index: 1;
+        }
+
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+            border-radius: 30px;
+        }
+
+        /* UI Overlays (Menu Mulai & Game Over) */
+        .overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            background: rgba(255, 255, 255, 0.4);
+            backdrop-filter: blur(5px);
+            z-index: 10;
+            text-align: center;
+            padding: 20px;
+            transition: opacity 0.3s;
+        }
+
+        .hidden {
+            display: none !important;
+        }
+
+        h1 {
+            font-size: 2rem;
+            color: #fff;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.1);
+            margin-bottom: 10px;
+        }
+
+        h2 {
+            font-size: 1.5rem;
+            margin-bottom: 20px;
+            color: var(--text-color);
+        }
+
+        p {
+            font-size: 1.1rem;
+            margin-bottom: 30px;
+            color: #6c757d;
+        }
+
+        button {
+            padding: 15px 40px;
+            font-size: 1.2rem;
+            font-family: 'Quicksand', sans-serif;
+            font-weight: 700;
+            color: white;
+            background: var(--btn-color);
+            border: none;
+            border-radius: 50px;
+            cursor: pointer;
+            box-shadow: 0 4px 15px rgba(255, 183, 178, 0.5);
+            transition: transform 0.2s, background 0.2s;
+        }
+
+        button:hover {
+            background: var(--btn-hover);
+            transform: translateY(-3px) scale(1.05);
+        }
+
+        button:active {
+            transform: translateY(1px);
+        }
+
+        /* HUD (Heads Up Display) - Skor dan Nyawa */
+        #hud {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            right: 20px;
+            display: flex;
+            justify-content: space-between;
+            font-size: 1.2rem;
+            font-weight: bold;
+            color: var(--text-color);
+            pointer-events: none;
+            z-index: 5;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Animasi background -->
+    <div class="bubbles" id="bubbles-container"></div>
+
+    <div id="game-container">
+        <!-- HUD Score -->
+        <div id="hud" class="hidden">
+            <span id="scoreText">Skor: 0</span>
+            <span id="livesText">❤️❤️❤️</span>
+        </div>
+
+        <canvas id="gameCanvas" width="400" height="600"></canvas>
+
+        <!-- Menu Awal -->
+        <div id="startScreen" class="overlay">
+            <h1>Aesthetic Catcher 🐱</h1>
+            <p>Geser kucing untuk menangkap benda lucu dan hindari bom gelap!</p>
+            <button id="startBtn">Mulai Main ✨</button>
+        </div>
+
+        <!-- Menu Game Over -->
+        <div id="gameOverScreen" class="overlay hidden">
+            <h1>Yah, Berhenti! 😿</h1>
+            <h2 id="finalScore">Skor Akhir: 0</h2>
+            <button id="restartBtn">Main Lagi 🌸</button>
+        </div>
+    </div>
+
+    <script>
+        // --- 1. SETUP DEKORASI BACKGROUND ---
+        const bubblesContainer = document.getElementById('bubbles-container');
+        for (let i = 0; i < 15; i++) {
+            let bubble = document.createElement('div');
+            bubble.classList.add('bubble');
+            bubble.style.left = `${Math.random() * 100}%`;
+            bubble.style.width = `${Math.random() * 60 + 20}px`;
+            bubble.style.height = bubble.style.width;
+            bubble.style.animationDuration = `${Math.random() * 5 + 5}s`;
+            bubble.style.animationDelay = `${Math.random() * 5}s`;
+            bubblesContainer.appendChild(bubble);
+        }
+
+        // --- 2. SISTEM AUDIO SINTETIS (LUCU & SOFT) ---
+        // Menggunakan Web Audio API untuk membuat BGM dan SFX tanpa file mp3
+        const AudioContext = window.AudioContext || window.webkitAudioContext;
+        let audioCtx;
+        let bgmInterval;
+
+        function initAudio() {
+            if (!audioCtx) {
+                audioCtx = new AudioContext();
+            }
+            if (audioCtx.state === 'suspended') {
+                audioCtx.resume();
+            }
+        }
+
+        // Fungsi untuk membunyikan nada sederhana
+        function playTone(freq, type, duration, volume = 0.1, slideFreq = null) {
+            if (!audioCtx) return;
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            
+            osc.type = type; // 'sine', 'triangle' (cocok untuk soft/lucu)
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+
+            osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+            if (slideFreq) {
+                // Efek slide (glissando) untuk SFX lucu
+                osc.frequency.exponentialRampToValueAtTime(slideFreq, audioCtx.currentTime + duration);
+            }
+
+            // Envelope (membuat suara memudar perlahan agar tidak kasar)
+            gain.gain.setValueAtTime(0, audioCtx.currentTime);
+            gain.gain.linearRampToValueAtTime(volume, audioCtx.currentTime + duration * 0.1);
+            gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+
+            osc.start(audioCtx.currentTime);
+            osc.stop(audioCtx.currentTime + duration);
+        }
+
+        // Efek Suara
+        function playCatchSound() {
+            playTone(600, 'sine', 0.3, 0.1, 1200); // Nada naik cepat (pop!)
+        }
+        function playBombSound() {
+            playTone(300, 'triangle', 0.5, 0.15, 100); // Nada turun (boop...)
+        }
+        function playGameOverSound() {
+            playTone(400, 'triangle', 0.5, 0.2, 200);
+            setTimeout(() => playTone(300, 'triangle', 0.5, 0.2, 100), 300);
+        }
+
+        // BGM (Lagu Kotak Musik Sederhana)
+        const melody = [
+            523.25, 659.25, 783.99, 1046.50, 783.99, 659.25, // C E G C G E (Arpeggio)
+            587.33, 698.46, 880.00, 1174.66, 880.00, 698.46  // D F A D A F
+        ];
+        let noteIndex = 0;
+
+        function startBGM() {
+            if (bgmInterval) clearInterval(bgmInterval);
+            noteIndex = 0;
+            bgmInterval = setInterval(() => {
+                if (gameState === 'playing') {
+                    // Mainkan nada dengan gelombang sine (sangat soft)
+                    playTone(melody[noteIndex], 'sine', 0.6, 0.03);
+                    noteIndex = (noteIndex + 1) % melody.length;
+                }
+            }, 350); // Kecepatan lagu
+        }
+
+        function stopBGM() {
+            if (bgmInterval) clearInterval(bgmInterval);
+        }
+
+
+        // --- 3. LOGIKA GAME ---
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        const startScreen = document.getElementById('startScreen');
+        const gameOverScreen = document.getElementById('gameOverScreen');
+        const hud = document.getElementById('hud');
+        const scoreText = document.getElementById('scoreText');
+        const livesText = document.getElementById('livesText');
+        const finalScoreText = document.getElementById('finalScore');
+
+        // Konstanta EMOJI
+        const PLAYER_EMOJI = "🐱";
+        const GOOD_ITEMS = ["🌸", "✨", "🍡", "🎀", "🍰", "🍓"];
+        const BAD_ITEMS = ["💣", "🕸️"];
+
+        // Variabel Game
+        let gameState = 'start'; // start, playing, gameover
+        let score = 0;
+        let lives = 3;
+        let items = [];
+        let particles = [];
+        let frameCount = 0;
+        let animationId;
+
+        // Objek Pemain (Kucing)
+        const player = {
+            x: canvas.width / 2,
+            y: canvas.height - 80,
+            size: 50,
+            targetX: canvas.width / 2 // Untuk animasi gerak yang halus
+        };
+
+        // --- Event Listener Kontrol (Mouse & Touch) ---
+        function updatePlayerPosition(clientX) {
+            // Dapatkan posisi mouse/sentuhan relatif terhadap canvas
+            const rect = canvas.getBoundingClientRect();
+            // Skalakan posisi jika canvas diresize oleh CSS
+            const scaleX = canvas.width / rect.width; 
+            let x = (clientX - rect.left) * scaleX;
+            
+            // Batasi agar tidak keluar layar
+            if (x < player.size / 2) x = player.size / 2;
+            if (x > canvas.width - player.size / 2) x = canvas.width - player.size / 2;
+            
+            player.targetX = x;
+        }
+
+        canvas.addEventListener('mousemove', (e) => {
+            if (gameState === 'playing') updatePlayerPosition(e.clientX);
+        });
+
+        canvas.addEventListener('touchmove', (e) => {
+            if (gameState === 'playing') {
+                e.preventDefault(); // Mencegah scrolling layar saat main
+                updatePlayerPosition(e.touches[0].clientX);
+            }
+        }, { passive: false });
+
+
+        // --- Fungsi Mekanik Game ---
+
+        function spawnItem() {
+            // Semakin tinggi skor, semakin cepat item muncul
+            let spawnRate = Math.max(30, 80 - Math.floor(score / 5)); 
+            
+            if (frameCount % spawnRate === 0) {
+                let isBad = Math.random() < 0.2; // 20% peluang muncul bom
+                let emojiArr = isBad ? BAD_ITEMS : GOOD_ITEMS;
+                
+                items.push({
+                    x: Math.random() * (canvas.width - 40) + 20,
+                    y: -30,
+                    speed: Math.random() * 2 + 2 + (score * 0.05), // Kecepatan meningkat sesuai skor
+                    emoji: emojiArr[Math.floor(Math.random() * emojiArr.length)],
+                    isBad: isBad,
+                    size: 35,
+                    rotation: Math.random() * 360,
+                    rotSpeed: (Math.random() - 0.5) * 5
+                });
+            }
+        }
+
+        // Partikel estetik saat menangkap barang
+        function createParticles(x, y, isBad) {
+            for (let i = 0; i < 5; i++) {
+                particles.push({
+                    x: x,
+                    y: y,
+                    vx: (Math.random() - 0.5) * 4,
+                    vy: (Math.random() - 0.5) * 4,
+                    life: 1,
+                    color: isBad ? '#6c757d' : '#ffb7b2',
+                    text: isBad ? '-1' : '+1'
+                });
+            }
+        }
+
+        function update() {
+            // Gerakan halus pemain (Lerp)
+            player.x += (player.targetX - player.x) * 0.15;
+
+            // Update item yang jatuh
+            for (let i = items.length - 1; i >= 0; i--) {
+                let item = items[i];
+                item.y += item.speed;
+                item.rotation += item.rotSpeed;
+
+                // Deteksi tabrakan (Radius collision)
+                let dx = player.x - item.x;
+                let dy = player.y - item.y;
+                let distance = Math.sqrt(dx * dx + dy * dy);
+
+                if (distance < (player.size/2 + item.size/2 - 10)) {
+                    // Kena pemain!
+                    if (item.isBad) {
+                        lives--;
+                        updateHUD();
+                        playBombSound();
+                        createParticles(item.x, item.y, true);
+                        
+                        // Efek layar bergetar / merah
+                        canvas.style.transform = 'translate(5px, 5px)';
+                        setTimeout(() => canvas.style.transform = 'translate(0, 0)', 100);
+
+                        if (lives <= 0) {
+                            gameOver();
+                        }
+                    } else {
+                        score += 10;
+                        updateHUD();
+                        playCatchSound();
+                        createParticles(item.x, item.y, false);
+                    }
+                    items.splice(i, 1);
+                    continue;
+                }
+
+                // Hapus jika keluar layar bawah
+                if (item.y > canvas.height + 50) {
+                    items.splice(i, 1);
+                }
+            }
+
+            // Update partikel
+            for (let i = particles.length - 1; i >= 0; i--) {
+                let p = particles[i];
+                p.x += p.vx;
+                p.y += p.vy;
+                p.life -= 0.02;
+                if (p.life <= 0) particles.splice(i, 1);
+            }
+
+            spawnItem();
+            frameCount++;
+        }
+
+        function draw() {
+            // Bersihkan kanvas (Clear) - Gunakan clearRect agar CSS background terlihat
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            // Gambar Items
+            ctx.textAlign = "center";
+            ctx.textBaseline = "middle";
+            for (let item of items) {
+                ctx.save();
+                ctx.translate(item.x, item.y);
+                ctx.rotate(item.rotation * Math.PI / 180);
+                ctx.font = `${item.size}px Arial`;
+                ctx.fillText(item.emoji, 0, 0);
+                ctx.restore();
+            }
+
+            // Gambar Pemain (Kucing)
+            ctx.font = `${player.size}px Arial`;
+            ctx.fillText(PLAYER_EMOJI, player.x, player.y);
+
+            // Gambar Partikel
+            for (let p of particles) {
+                ctx.save();
+                ctx.globalAlpha = p.life;
+                ctx.fillStyle = p.color;
+                ctx.font = "bold 16px Quicksand";
+                ctx.fillText(p.text, p.x, p.y);
+                ctx.restore();
+            }
+        }
+
+        function gameLoop() {
+            if (gameState === 'playing') {
+                update();
+                draw();
+                animationId = requestAnimationFrame(gameLoop);
+            }
+        }
+
+        // --- 4. KONTROL ALUR GAME (STATE) ---
+
+        function updateHUD() {
+            scoreText.innerText = `Skor: ${score}`;
+            let hearts = "";
+            for(let i=0; i<3; i++) {
+                hearts += i < lives ? "❤️" : "🤍";
+            }
+            livesText.innerText = hearts;
+        }
+
+        function startGame() {
+            initAudio(); // Wajib dipanggil setelah interaksi user
+            startBGM();
+
+            gameState = 'playing';
+            score = 0;
+            lives = 3;
+            items = [];
+            particles = [];
+            frameCount = 0;
+            player.x = canvas.width / 2;
+            player.targetX = canvas.width / 2;
+
+            startScreen.classList.add('hidden');
+            gameOverScreen.classList.add('hidden');
+            hud.classList.remove('hidden');
+
+            updateHUD();
+            gameLoop();
+        }
+
+        function gameOver() {
+            gameState = 'gameover';
+            stopBGM();
+            playGameOverSound();
+            cancelAnimationFrame(animationId);
+
+            hud.classList.add('hidden');
+            gameOverScreen.classList.remove('hidden');
+            finalScoreText.innerText = `Skor Akhir: ${score}`;
+        }
+
+        // Event Listener Tombol
+        document.getElementById('startBtn').addEventListener('click', startGame);
+        document.getElementById('restartBtn').addEventListener('click', startGame);
+
+    </script>
+</body>
+</html>
